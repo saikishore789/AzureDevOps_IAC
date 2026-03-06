@@ -1,0 +1,88 @@
+name: $(BuildDefinitionName)_$(date:yyyyMMdd)$(rev:.r)
+
+trigger: none
+
+pr: none
+
+variables: 
+  - group: Test-IAC
+  - name: tfvars
+    value: "values.tfvars"
+  - name: rootFolder
+    value: "iac" 
+
+parameters:
+  - name: tf_plan
+    type: boolean
+    default: False
+  - name: tf_apply
+    type: boolean
+    default: False
+  - name: tf_destroy
+    type: boolean
+    default: False
+  
+
+pool:
+  name: "DevOps Agent"
+  demands:
+    - agent.name -equals Linux
+
+stages:
+  - stage: terraform_validate
+    jobs:
+      - template: templates/terraform-validate.yaml
+        parameters:
+          backendServiceArm: $(backendServiceArm)
+          backendAzureRmSubscriptionId: $(backendAzureRmSubscriptionId)
+          backendAzureRmResourceGroupName: $(backendAzureRmResourceGroupName)
+          backendAzureRmStorageAccountName: $(backendAzureRmStorageAccountName)
+          backendAzureRmContainerName: $(backendAzureRmContainerName)
+          backendAzureRmKey: $(backendAzureRmKey)
+          rootFolder: ${{ variables.rootFolder }}
+
+  - stage: terraform_plan
+    dependsOn: [terraform_validate]
+    condition: and(succeeded(), ${{ eq(parameters.tf_plan , True) }})
+    jobs:
+      - template: templates/terraform-plan.yml
+        parameters:
+          backendServiceArm: $(backendServiceArm)
+          backendAzureRmSubscriptionId: $(backendAzureRmSubscriptionId)
+          backendAzureRmResourceGroupName: $(backendAzureRmResourceGroupName)
+          backendAzureRmStorageAccountName: $(backendAzureRmStorageAccountName)
+          backendAzureRmContainerName: $(backendAzureRmContainerName)
+          backendAzureRmKey: $(backendAzureRmKey)
+          rootFolder: ${{ variables.rootFolder }}
+          tfvars: ${{ variables.tfvars }}
+     
+  - stage: terraform_apply
+    #dependsOn: [terraform_plan]
+    #condition: and(succeeded(), ${{ eq(parameters.tf_apply , True) }})
+    condition: eq(${{ parameters.tf_apply }}, True)
+    jobs:
+      - template: templates/terraform-apply.yml
+        parameters:
+          backendServiceArm: $(backendServiceArm)
+          backendAzureRmSubscriptionId: $(backendAzureRmSubscriptionId)
+          backendAzureRmResourceGroupName: $(backendAzureRmResourceGroupName)
+          backendAzureRmStorageAccountName: $(backendAzureRmStorageAccountName)
+          backendAzureRmContainerName: $(backendAzureRmContainerName)
+          backendAzureRmKey: $(backendAzureRmKey)
+          rootFolder: ${{ variables.rootFolder }}
+          tfvars: ${{ variables.tfvars }}
+
+  - stage: terraform_destroy
+    condition: eq(${{ parameters.tf_destroy }}, True) 
+    jobs:
+      - template: templates/terraform-destroy.yml
+        parameters:
+          backendServiceArm: $(backendServiceArm)
+          backendAzureRmSubscriptionId: $(backendAzureRmSubscriptionId)
+          backendAzureRmResourceGroupName: $(backendAzureRmResourceGroupName)
+          backendAzureRmStorageAccountName: $(backendAzureRmStorageAccountName)
+          backendAzureRmContainerName: $(backendAzureRmContainerName)
+          backendAzureRmKey: $(backendAzureRmKey)
+          rootFolder: ${{ variables.rootFolder }}
+          tfvars: ${{ variables.tfvars }}
+    
